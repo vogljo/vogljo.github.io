@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meine Wiener Kaffees</title>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9ece6;--karte:#fff;--text:#2a1c14;--leise:#6f625a;--rot:#8c1c2b;--aufrot:#fff}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1d1512;--karte:#2b201b;--text:#f1e9e2;--leise:#b9aaa0;--rot:#e58a93;--aufrot:#2b0a0f}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:960px;padding:24px 16px;background:var(--bg);color:var(--text);font:16px/1.5 Figtree,system-ui,sans-serif}
+h1,h2{font-family:"Bodoni Moda",Georgia,serif;line-height:1.15}
+h1{font-size:2.4rem;margin:0 0 16px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--karte);border:2px solid var(--rot);border-radius:4px;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true],.haupt{background:var(--rot);color:var(--aufrot)}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+nav button{min-width:44px}
+nav button.voll{font-weight:600;text-decoration:underline}
+#aktionen{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+#liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;align-items:start}
+details{background:var(--karte);border-radius:8px;overflow:hidden}
+summary{cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary img,.ohne{display:block;width:100%;height:170px;object-fit:cover}
+.ohne{display:grid;place-items:center;color:var(--leise)}
+.kopf{display:flex;justify-content:space-between;gap:8px;padding:12px;font-weight:600}
+.note{color:var(--rot);font-size:1.3rem;white-space:nowrap}
+.innen{padding:0 12px 12px}
+.innen p{white-space:pre-wrap}
+iframe{width:100%;height:220px;border:0}
+dialog{width:min(440px,94vw);border:0;border-radius:8px;background:var(--karte);color:var(--text)}
+dialog label{display:block;margin-bottom:10px}
+dialog input,dialog select,dialog textarea{display:block;width:100%;padding:8px;background:var(--bg);border:1px solid var(--leise);border-radius:4px}
+</style>
+</head>
+<body>
+<h1>Meine Wiener Kaffees</h1>
+<nav id="reiter" aria-label="Bezirke"></nav>
+<div id="aktionen">
+  <button class="haupt" id="neu">Kaffee hinzufügen</button>
+  <button id="export">kaffees.js herunterladen</button>
+</div>
+<h2 id="titel"></h2>
+<div id="liste"></div>
+
+<dialog id="fenster">
+<form method="dialog" id="formular">
+  <h2>Neuer Kaffee</h2>
+  <label>Name <input name="name" required></label>
+  <label>Bezirk <select name="bezirk"></select></label>
+  <label>Bewertung <select name="bewertung"><option>++</option><option>+</option><option selected>~</option><option>-</option><option>--</option></select></label>
+  <label>Adresse <input name="adresse" required placeholder="Straße und Hausnummer"></label>
+  <label>Beschreibung <textarea name="text" rows="3"></textarea></label>
+  <label>Foto <input name="bild" type="file" accept="image/*"></label>
+  <button class="haupt">Speichern</button>
+  <button type="button" id="zu">Abbrechen</button>
+</form>
+</dialog>
+
+<script src="kaffees.js"></script>
+<script>
+const NAMEN = ["Innere Stadt","Leopoldstadt","Landstraße","Wieden","Margareten","Mariahilf","Neubau","Josefstadt","Alsergrund","Favoriten","Simmering","Meidling","Hietzing","Penzing","Rudolfsheim-Fünfhaus","Ottakring","Hernals","Währing","Döbling","Brigittenau","Floridsdorf","Donaustadt","Liesing"];
+const RANG = ["--","-","~","+","++"];
+const $ = s => document.querySelector(s);
+let entwuerfe = [];
+try { entwuerfe = JSON.parse(localStorage.getItem("entwuerfe")) || []; } catch (e) {}
+entwuerfe = entwuerfe.filter(e => !KAFFEES.some(k => k.id === e.id));
+let aktiv = 0; // 0 = Favoriten
+const alle = () => [...KAFFEES, ...entwuerfe];
+
+function el(tag, inhalt, klasse) {
+  const e = document.createElement(tag);
+  if (inhalt) e.textContent = inhalt;
+  if (klasse) e.className = klasse;
+  return e;
+}
+function merken() {
+  try { localStorage.setItem("entwuerfe", JSON.stringify(entwuerfe)); }
+  catch (e) { alert("Browser-Speicher voll. Bitte jetzt kaffees.js herunterladen."); }
+}
+function kachel(k) {
+  const d = el("details"), s = el("summary"), kopf = el("div", "", "kopf"), innen = el("div", "", "innen");
+  if (k.foto) { const i = el("img"); i.src = k.foto; i.alt = k.name; s.append(i); }
+  else s.append(el("div", "Noch kein Foto", "ohne"));
+  kopf.append(el("span", k.name), el("span", k.bewertung, "note"));
+  s.append(kopf);
+  innen.append(el("p", k.text), el("div", k.adresse + ", " + k.bezirk + ". " + NAMEN[k.bezirk - 1]));
+  d.append(s, innen);
+  d.addEventListener("toggle", () => {
+    if (!d.open || innen.querySelector("iframe")) return;
+    const karte = el("iframe");
+    karte.title = "Karte: " + k.name;
+    karte.src = "https://maps.google.com/maps?output=embed&q=" + encodeURIComponent(k.name + ", " + k.adresse + ", Wien");
+    innen.append(karte);
+  });
+  if (entwuerfe.includes(k)) {
+    const weg = el("button", "Löschen");
+    weg.onclick = () => { if (confirm("Diesen Kaffee löschen?")) { entwuerfe = entwuerfe.filter(e => e !== k); merken(); zeigen(); } };
+    innen.append(weg);
+  }
+  return d;
+}
+function zeigen() {
+  $("#reiter").replaceChildren(...[0, ...NAMEN.map((n, i) => i + 1)].map(nr => {
+    const b = el("button", nr ? nr + "." : "Favoriten");
+    if (nr) b.title = NAMEN[nr - 1];
+    if (nr && alle().some(k => k.bezirk === nr)) b.className = "voll";
+    b.setAttribute("aria-pressed", nr === aktiv);
+    b.onclick = () => { aktiv = nr; zeigen(); };
+    return b;
+  }));
+  $("#titel").textContent = aktiv ? aktiv + ". " + NAMEN[aktiv - 1] : "Die besten Kaffees";
+  const auswahl = alle().filter(k => aktiv ? k.bezirk === aktiv : k.bewertung === "++")
+    .sort((a, b) => RANG.indexOf(b.bewertung) - RANG.indexOf(a.bewertung));
+  $("#liste").replaceChildren(...auswahl.map(kachel));
+  if (!auswahl.length) $("#liste").append(el("p", "Hier ist noch kein Kaffee eingetragen."));
+}
+function verkleinern(datei) {
+  return new Promise((ok, fehler) => {
+    const bild = new Image();
+    bild.onload = () => {
+      const f = Math.min(1, 800 / Math.max(bild.width, bild.height));
+      const c = document.createElement("canvas");
+      c.width = bild.width * f; c.height = bild.height * f;
+      c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height);
+      ok(c.toDataURL("image/jpeg", 0.75));
+    };
+    bild.onerror = fehler;
+    bild.src = URL.createObjectURL(datei);
+  });
+}
+const form = $("#formular");
+NAMEN.forEach((n, i) => form.bezirk.add(new Option((i + 1) + ". " + n, i + 1)));
+$("#neu").onclick = () => { form.reset(); form.bezirk.value = aktiv || 1; $("#fenster").showModal(); };
+$("#zu").onclick = () => $("#fenster").close();
+form.onsubmit = async ev => {
+  ev.preventDefault();
+  let foto = "";
+  try { if (form.bild.files[0]) foto = await verkleinern(form.bild.files[0]); }
+  catch (e) { alert("Dieses Foto kann der Browser nicht lesen. Bitte JPG oder PNG verwenden."); return; }
+  entwuerfe.push({ id: "k" + Date.now(), name: form.elements.name.value, bezirk: +form.bezirk.value,
+    bewertung: form.bewertung.value, adresse: form.adresse.value, text: form.elements.text.value, foto });
+  aktiv = +form.bezirk.value;
+  merken(); zeigen(); $("#fenster").close();
+};
+$("#export").onclick = () => {
+  const a = el("a");
+  a.href = URL.createObjectURL(new Blob(["const KAFFEES = " + JSON.stringify(alle(), null, 2) + ";\n"], { type: "text/javascript" }));
+  a.download = "kaffees.js";
+  a.click();
+};
+zeigen();
+</script>
+</body>
+</html>
